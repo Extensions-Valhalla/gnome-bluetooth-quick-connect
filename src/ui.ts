@@ -186,8 +186,8 @@ export class PopupSwitchWithButtonMenuItem extends PopupMenu.PopupSwitchMenuItem
 
       // in case there is no change on device
       this._afterToggleTimeout = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 10000, () => {
-        this._disablePending();
         this._afterToggleTimeout = null;
+        this.sync(this._device);
         return GLib.SOURCE_REMOVE;
       });
     });
@@ -195,11 +195,7 @@ export class PopupSwitchWithButtonMenuItem extends PopupMenu.PopupSwitchMenuItem
 
   activate(event: Clutter.Event) {
     // @ts-expect-error, private property
-    if (this.actor._switch.mapped) {
-      this.toggle();
-      // @ts-expect-error, private property
-      this.actor._switch.toggle(); // toggle back, state will be updated by signal
-    }
+    if (this.actor._switch.mapped) this.toggle();
 
     // we allow pressing space to toggle the switch
     // without closing the menu
