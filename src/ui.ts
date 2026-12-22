@@ -26,6 +26,7 @@ export class PopupSwitchWithButtonMenuItem extends PopupMenu.PopupSwitchMenuItem
   _afterReconnectTimeout: number | null = null;
   _afterToggleTimeout: number | null = null;
   _reconnectTimeout: number | null = null;
+  _syncing = false;
 
   constructor(
     client: GnomeBluetooth.Client,
@@ -92,7 +93,11 @@ export class PopupSwitchWithButtonMenuItem extends PopupMenu.PopupSwitchMenuItem
 
     this._device = device;
 
+    // since GNOME 47 this emits "toggled" too, which must not be handled as a click
+    this._syncing = true;
     this.setToggleState(device.connected);
+    this._syncing = false;
+
     this.visible = device.paired;
     if (this._showRefreshButton && device.connected) this._refreshButton.show();
     else this._refreshButton.hide();
@@ -175,12 +180,14 @@ export class PopupSwitchWithButtonMenuItem extends PopupMenu.PopupSwitchMenuItem
 
   _connectToggledEvent() {
     this.connect("toggled", (_item, state) => {
+      if (this._syncing) return;
+
       this._client.connect_service(this._device.get_object_path(), state, null, () => {});
 
       // in case there is no change on device
       this._afterToggleTimeout = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 10000, () => {
-        this._disablePending();
         this._afterToggleTimeout = null;
+        this.sync(this._device);
         return GLib.SOURCE_REMOVE;
       });
     });
@@ -188,11 +195,7 @@ export class PopupSwitchWithButtonMenuItem extends PopupMenu.PopupSwitchMenuItem
 
   activate(event: Clutter.Event) {
     // @ts-expect-error, private property
-    if (this.actor._switch.mapped) {
-      this.toggle();
-      // @ts-expect-error, private property
-      this.actor._switch.toggle(); // toggle back, state will be updated by signal
-    }
+    if (this.actor._switch.mapped) this.toggle();
 
     // we allow pressing space to toggle the switch
     // without closing the menu
